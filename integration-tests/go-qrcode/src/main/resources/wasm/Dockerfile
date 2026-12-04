@@ -1,4 +1,4 @@
-FROM tinygo/tinygo:0.34.0
+FROM tinygo/tinygo:0.44.0
 
 WORKDIR /build
 
