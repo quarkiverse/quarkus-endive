@@ -20,7 +20,7 @@ COPY main.go ./
 RUN GOOS=wasip1 GOARCH=wasm go build -ldflags="-s -w" -o go-cel.wasm main.go
 
 # Final stage: minimal alpine image with just the WASM file
-FROM alpine:3.24
+FROM alpine:3.25
 
 COPY --from=builder /build/go-cel.wasm /wasm/go-cel.wasm
 
