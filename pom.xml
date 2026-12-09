@@ -9,7 +9,7 @@
     </parent>
     <groupId>io.quarkiverse.endive</groupId>
     <artifactId>quarkus-endive-parent</artifactId>
-    <version>999-SNAPSHOT</version>
+    <version>0.0.2</version>
     <packaging>pom</packaging>
     <name>Quarkus Endive - Parent</name>
 
@@ -22,7 +22,7 @@
         <connection>scm:git:git@github.com:quarkiverse/quarkus-endive.git</connection>
         <developerConnection>scm:git:git@github.com:quarkiverse/quarkus-endive.git</developerConnection>
         <url>https://github.com/quarkiverse/quarkus-endive</url>
-      <tag>HEAD</tag>
+      <tag>0.0.2</tag>
   </scm>
 
     <properties>
