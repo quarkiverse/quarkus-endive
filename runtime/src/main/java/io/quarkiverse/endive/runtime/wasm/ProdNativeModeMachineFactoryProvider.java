@@ -1,7 +1,5 @@
 package io.quarkiverse.endive.runtime.wasm;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -17,13 +15,13 @@ import run.endive.runtime.Machine;
  */
 public class ProdNativeModeMachineFactoryProvider implements Supplier<Function<Instance, Machine>> {
     private final boolean isDynamic;
-    private final String machineName;
+    private final Function<Instance, Machine> generatedMachineFactory;
     private final ExecutionMode executionMode;
 
-    public ProdNativeModeMachineFactoryProvider(final boolean isDynamic, final String machineName,
-            final ExecutionMode executionMode) {
+    public ProdNativeModeMachineFactoryProvider(final boolean isDynamic,
+            final Function<Instance, Machine> generatedMachineFactory, final ExecutionMode executionMode) {
         this.isDynamic = isDynamic;
-        this.machineName = machineName;
+        this.generatedMachineFactory = generatedMachineFactory;
         this.executionMode = executionMode;
     }
 
@@ -33,23 +31,7 @@ public class ProdNativeModeMachineFactoryProvider implements Supplier<Function<I
             // PROD/NATIVE mode + Static Wasm payload means a Java API is generated at build time, and SHOULD
             // definitely be used - let's override the execution mode
             Log.info("  PROD/NATIVE mode enabled + static Wasm payload, build-time compiler will be used");
-            return instance -> {
-                // similar to the generated raw Java class "create()"
-                final String machineClazzName = machineName + "Machine";
-                try {
-                    Class<?> machineClazz = Thread.currentThread().getContextClassLoader()
-                            .loadClass(machineClazzName);
-                    Class<?>[] parameterTypes = new Class<?>[] { Instance.class };
-                    Constructor<?> constructor = machineClazz.getConstructor(parameterTypes);
-                    Object[] arguments = new Object[] { instance };
-                    return (Machine) constructor.newInstance(arguments);
-                } catch (ClassNotFoundException e) {
-                    throw new IllegalStateException("Cannot load class: " + machineClazzName, e);
-                } catch (InvocationTargetException | NoSuchMethodException | InstantiationException
-                        | IllegalAccessException e) {
-                    throw new RuntimeException(e);
-                }
-            };
+            return Objects.requireNonNull(generatedMachineFactory, "The generated machine factory is missing");
         } else {
             // PROD/NATIVE mode + Dynamic Wasm payload, generated Java API does not exist, use the
             // configured execution mode

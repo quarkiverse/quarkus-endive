@@ -39,10 +39,12 @@ public class WasmQuarkusContext {
     private final boolean isNativePackageType;
     private final boolean isDynamic;
     private final String projectBaseDir;
+    private final Function<Instance, Machine> generatedMachineFactory;
 
     // Client code can't create
     WasmQuarkusContext(final String moduleKey, final WasmQuarkusConfig.ModuleConfig moduleConfig,
-            final boolean isNativePackageType, final String projectBaseDir) {
+            final boolean isNativePackageType, final String projectBaseDir,
+            final Function<Instance, Machine> generatedMachineFactory) {
         isDynamic = !(moduleConfig.wasmFile().isPresent() || moduleConfig.wasmResource().isPresent());
         // default to runtime compilation
         ExecutionMode actualExecutionMode = ExecutionMode.RuntimeCompiler;
@@ -72,6 +74,7 @@ public class WasmQuarkusContext {
         this.moduleConfig = moduleConfig;
         this.isNativePackageType = isNativePackageType;
         this.projectBaseDir = projectBaseDir;
+        this.generatedMachineFactory = generatedMachineFactory;
     }
 
     /**
@@ -100,7 +103,7 @@ public class WasmQuarkusContext {
      */
     public Function<Instance, Machine> getMachineFactory() {
         return (LaunchMode.current() == LaunchMode.NORMAL || LaunchMode.current() == LaunchMode.RUN)
-                ? new ProdNativeModeMachineFactoryProvider(isDynamic, this.name, this.executionMode).get()
+                ? new ProdNativeModeMachineFactoryProvider(isDynamic, generatedMachineFactory, this.executionMode).get()
                 : new DevTestModeMachineFactoryProvider(this.executionMode).get();
     }
 
