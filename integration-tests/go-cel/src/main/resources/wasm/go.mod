@@ -2,7 +2,7 @@ module go-cel
 
 go 1.24.11
 
-require github.com/google/cel-go v0.29.0
+require github.com/google/cel-go v0.30.0
 
 require (
 	cel.dev/expr v0.25.1 // indirect
