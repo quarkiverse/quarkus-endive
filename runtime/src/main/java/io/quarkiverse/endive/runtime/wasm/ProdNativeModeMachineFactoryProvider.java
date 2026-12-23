@@ -1,7 +1,5 @@
 package io.quarkiverse.endive.runtime.wasm;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -16,14 +14,16 @@ import run.endive.runtime.Machine;
  * Discriminates between statically configured vs. dynamically loaded payload in PROD/RUN/NATIVE mode.
  */
 public class ProdNativeModeMachineFactoryProvider implements Supplier<Function<Instance, Machine>> {
+    private static final String MACHINE_FACTORY_SUFFIX = "MachineFactory";
+
     private final boolean isDynamic;
-    private final String machineName;
+    private final Function<Instance, Machine> generatedMachineFactory;
     private final ExecutionMode executionMode;
 
-    public ProdNativeModeMachineFactoryProvider(final boolean isDynamic, final String machineName,
-            final ExecutionMode executionMode) {
+    public ProdNativeModeMachineFactoryProvider(final boolean isDynamic,
+            final Function<Instance, Machine> generatedMachineFactory, final ExecutionMode executionMode) {
         this.isDynamic = isDynamic;
-        this.machineName = machineName;
+        this.generatedMachineFactory = generatedMachineFactory;
         this.executionMode = executionMode;
     }
 
@@ -33,21 +33,23 @@ public class ProdNativeModeMachineFactoryProvider implements Supplier<Function<I
             // PROD/NATIVE mode + Static Wasm payload means a Java API is generated at build time, and SHOULD
             // definitely be used - let's override the execution mode
             Log.info("  PROD/NATIVE mode enabled + static Wasm payload, build-time compiler will be used");
+            final Function<Instance, Machine> factory = Objects.requireNonNull(generatedMachineFactory,
+                    "The build-time generated machine factory is missing");
+            // the generated factory class is named "<module name>MachineFactory", recover the module name from it
+            // for diagnostics rather than threading it through as a separate argument
+            final String factoryClassName = factory.getClass().getName();
+            final String moduleName = factoryClassName.endsWith(MACHINE_FACTORY_SUFFIX)
+                    ? factoryClassName.substring(0, factoryClassName.length() - MACHINE_FACTORY_SUFFIX.length())
+                    : factoryClassName;
             return instance -> {
-                // similar to the generated raw Java class "create()"
-                final String machineClazzName = machineName + "Machine";
                 try {
-                    Class<?> machineClazz = Thread.currentThread().getContextClassLoader()
-                            .loadClass(machineClazzName);
-                    Class<?>[] parameterTypes = new Class<?>[] { Instance.class };
-                    Constructor<?> constructor = machineClazz.getConstructor(parameterTypes);
-                    Object[] arguments = new Object[] { instance };
-                    return (Machine) constructor.newInstance(arguments);
-                } catch (ClassNotFoundException e) {
-                    throw new IllegalStateException("Cannot load class: " + machineClazzName, e);
-                } catch (InvocationTargetException | NoSuchMethodException | InstantiationException
-                        | IllegalAccessException e) {
-                    throw new RuntimeException(e);
+                    return factory.apply(instance);
+                } catch (RuntimeException | LinkageError e) {
+                    throw new IllegalStateException(
+                            "Failed to instantiate the build-time generated machine for Wasm module '" + moduleName
+                                    + "'. Expected a public '" + moduleName + "Machine(Instance)' constructor to be "
+                                    + "present in the generated class.",
+                            e);
                 }
             };
         } else {
